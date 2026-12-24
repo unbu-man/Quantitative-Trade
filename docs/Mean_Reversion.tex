@@ -1,0 +1,382 @@
+% Compile twice with pdfLaTeX. All figures are drawn in TikZ.
+% No external graphics, scripts, or market data are needed.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,booktabs,array,tabularx,fancyhdr,tikz}
+\usepackage[left=21mm,right=21mm,top=23mm,bottom=23mm,headheight=15pt,headsep=8mm,footskip=12mm]{geometry}
+\usepackage[colorlinks=true]{hyperref}
+\definecolor{ink}{HTML}{182E43}
+\definecolor{sea}{HTML}{006C69}
+\definecolor{rust}{HTML}{AB492A}
+\definecolor{muted}{HTML}{476075}
+\definecolor{grid}{HTML}{CDDDE2}
+\definecolor{wash}{HTML}{EAF5F3}
+\hypersetup{urlcolor=sea,linkcolor=sea,pdftitle={Mean reversion and half-life estimation},pdfsubject={An illustrated derivation and a worked example with five-minute observations}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\bfseries\color{sea}QUANTITATIVE TRADE}
+\fancyhead[R]{\sffamily\footnotesize\color{muted}Time series \quad / \quad Research note 01}
+\fancyfoot[L]{\sffamily\footnotesize\color{muted}Mean reversion and half-life estimation}
+\fancyfoot[R]{\sffamily\small\bfseries\color{sea}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{1.5em}
+\renewcommand{\arraystretch}{1.17}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\topic}[2]{\pdfbookmark[1]{#2}{sec#1}{\sffamily\bfseries\color{sea}\small #1\quad\textcolor{grid}{/}\quad STUDY NOTES\par}\vspace{2pt}{\sffamily\bfseries\color{ink}\fontsize{22}{25}\selectfont #2\par}\vspace{3pt}}
+\newcommand{\sub}[1]{\par\vspace{6pt}{\sffamily\bfseries\large\color{sea}#1\par}\nobreak}
+\newcommand{\note}[2]{\par\medskip\begingroup\setlength{\fboxsep}{10pt}\noindent\colorbox{wash}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\textcolor{sea}{\bfseries\sffamily #1}\enspace #2}}\par\endgroup}
+\newcommand{\captionline}[1]{\par{\sffamily\small\color{muted}#1\par}}
+\newcommand{\head}[1]{\textcolor{sea}{\sffamily\bfseries #1}}
+\newcommand{\E}{\operatorname{E}}
+\newcommand{\V}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\half}{h_{1/2}}
+\newcommand{\barunits}{h_{\mathrm{bars}}}
+\newcommand{\ph}{\widehat{\phi}}
+\newcommand{\hc}{\widehat{c}}
+\newcommand{\hk}{\widehat{\kappa}}
+\tikzset{every node/.style={font=\small\sffamily,text=muted},trace/.style={line width=1.4pt,sea},base/.style={dashed,rust,line width=1pt}}
+\newcommand{\chart}[1]{\par\smallskip\noindent\makebox[\linewidth][c]{\begin{tikzpicture}#1\end{tikzpicture}}\par}
+\begin{document}
+\color{ink}\raggedbottom
+\pdfbookmark[1]{Mean reversion and half-life estimation}{begin}
+{\sffamily\bfseries\color{sea}01\quad / \quad THE QUESTION\par}
+{\sffamily\bfseries\fontsize{29}{32}\selectfont Mean reversion and\\half-life estimation\par}
+\vspace{3pt}
+{\large A spread moves from its usual level of 5 to a new value of 9. How long might it take for the expected gap to shrink from 4 to 2?\par}
+\note{Our worked result}{Using 11 synthetic observations, we estimate that 80\% of the gap persists per five-minute bar. The estimated half-life is \textbf{3.11 bars}, or \textbf{15.53 minutes}. Pages 6 and 7 show every calculation.}
+\sub{What does it mean to revert?}
+Suppose a quantity $X_t$ tends to move toward a stable level $\mu$. Its signed deviation is $D_t=X_t-\mu$. When the deviation is positive, the expected change is downward. When it is negative, the expected change is upward. Random shocks can still move the process in either direction.
+\chart{
+\begin{scope}[x=1.62cm,y=0.17cm]
+\foreach \v in {90,95,100,105,110}{
+ \draw[grid] (1,\v)--(9,\v);
+ \node[left] at (1,\v) {\v};}
+\foreach \i in {1,...,9}\node[below] at (\i,89) {\i};
+\draw[base] (1,100)--(9,100);
+\draw[trace] plot coordinates {(1,100)(2,105)(3,110)(4,105)(5,100)(6,95)(7,90)(8,95)(9,100)};
+\foreach \i/\v in {1/100,2/105,3/110,4/105,5/100,6/95,7/90,8/95,9/100}\fill[sea] (\i,\v) circle(2pt);
+\node[above,text=sea] at (3,110) {Gap $+10$};
+\node[above right,text=rust] at (7,100) {Mean $100$};
+\node[below] at (5,86) {Observation};
+\end{scope}}
+\captionline{Figure 1. A simple illustration. The nine observations sum to 900, giving an arithmetic mean of $900/9=100$. The gap at observation 7 is $90-100=-10$.}
+\sub{Three quantities to keep separate}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\head{Quantity}&\head{Question it answers}\\\midrule
+Equilibrium $\mu$ & Around which level does the process fluctuate?\\
+Standardized gap $z_t$ & How unusual is the current deviation relative to past variation?\\
+Half-life $\half$ & When will the expected signed deviation fall to half its present value?\\
+\bottomrule
+\end{tabularx}
+\medskip
+A historical average is easy to calculate. Establishing that the process tends to return toward it requires a model and evidence from later observations. The examples here teach the calculation using invented prices.
+\newpage
+\topic{02}{From two prices to one spread}
+Take synchronized closing prices $A_t$ and $B_t$ every five minutes. Each five-minute interval is one \emph{bar}. We want to study how far the two prices move apart after allowing for their different scales.
+\sub{1. Estimate their relationship on earlier data}
+Fit $A_t=\alpha+\beta B_t+u_t$ by ordinary least squares. The fitted slope $\hat\beta$ is the hedge ratio in this example. It measures units of $A$ per unit change in $B$.
+\[
+ \hat\beta=\frac{\sum_t(B_t-\bar B)(A_t-\bar A)}{\sum_t(B_t-\bar B)^2},
+ \qquad \hat\alpha=\bar A-\hat\beta\bar B.
+\]
+Assume an earlier fit gave $\hat\beta=1.5$. Hold it fixed. We keep the intercept in the spread, so $X_t=A_t-1.5B_t$. Subtracting the intercept as well would give the residual $X_t-\hat\alpha$. A constant shift changes the level but leaves the fitted decay rate unchanged when the regression includes an intercept.
+\sub{2. Calculate all 11 spreads}
+For example, the third spread is $160-1.5(102)=7$. The last two columns use the sample mean of 5, calculated below.
+\begin{center}
+\begin{tabular*}{0.96\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+$t$ & $A_t$ & $B_t$ & $1.5B_t$ & \head{Spread $X_t$} & $X_t-5$ & $(X_t-5)^2$\\\midrule
+1&155&100&150&5&0&0\\
+2&159&102&153&6&1&1\\
+3&160&102&153&7&2&4\\
+4&163&104&156&7&2&4\\
+5&159&102&153&6&1&1\\
+6&155&100&150&5&0&0\\
+7&157&102&153&4&$-1$&1\\
+8&153&100&150&3&$-2$&4\\
+9&150&98&147&3&$-2$&4\\
+10&154&100&150&4&$-1$&1\\
+11&158&102&153&5&0&0\\\midrule
+\multicolumn{4}{l}{\head{Total}}&55&0&20\\\bottomrule
+\end{tabular*}
+\end{center}
+\sub{3. Estimate the center and scale}
+\[
+ \bar X=\frac{\sum_{t=1}^{11} X_t}{11}=\frac{55}{11}=5,\qquad
+ s^2=\frac{\sum_{t=1}^{11}(X_t-\bar X)^2}{11-1}=\frac{20}{10}=2.
+\]
+The sample standard deviation is $s=\sqrt{2}\approx1.4142$ spread units. We use the usual descriptive sample variance. Serial dependence affects its sampling properties.
+\note{Keep the next observation separate.}{The first 11 spreads determine the mean, standard deviation and regression fit. Observation 12 will be a new case to evaluate.}
+\newpage
+\topic{03}{Measure the gap and model the pull}
+\sub{1. Score a new observation}
+The next pair of prices is $A_{12}=159$ and $B_{12}=100$. Using the fixed hedge ratio gives $X_{12}=159-1.5(100)=9$. Standardize it using only the earlier observations.
+\[
+ z_{12}=\frac{X_{12}-\bar X}{s}=\frac{9-5}{\sqrt{2}}\approx\boxed{2.8284}.
+\]
+The two reference bands are $\bar X\pm 2s=5\pm 2\sqrt{2}$, or $2.172$ and $7.828$.
+\chart{
+\begin{scope}[x=1.10cm,y=0.52cm]
+\fill[wash] (1,2.172) rectangle (12,7.828);
+\foreach \v in {2,5,7,9}{\node[left] at (1,\v) {\v};}
+\foreach \v in {2.172,7.828}\draw[muted,dashed] (1,\v)--(12,\v);
+\draw[base] (1,5)--(12,5);
+\foreach \i in {1,...,12}\node[below] at (\i,1.9) {\i};
+\draw[trace] plot coordinates {(1,5)(2,6)(3,7)(4,7)(5,6)(6,5)(7,4)(8,3)(9,3)(10,4)(11,5)};
+\foreach \i/\v in {1/5,2/6,3/7,4/7,5/6,6/5,7/4,8/3,9/3,10/4,11/5}\fill[sea] (\i,\v) circle (2pt);
+\draw[rust,thick] (11,5)--(12,9);\fill[rust] (12,9) circle(2.5pt);
+\node[above left,text=rust] at (12,9) {New spread $=9$};
+\node[right] at (12,7.828) {$7.828$};\node[right] at (12,5) {$5$};
+\node[right] at (12,2.172) {$2.172$};
+\end{scope}}
+\captionline{Figure 2. The shaded band uses bars 1--11. The last point lies above it. A large $z$-score measures distance in historical standard deviations. It gives no reversal probability by itself.}
+\sub{2. Write a one-bar adjustment rule}
+Let $k$ be the fraction of the signed gap corrected on average in one bar. If the spread is above $\mu$, then $\mu-X_t<0$, so a positive $k$ produces a downward pull.
+\begin{align*}
+ X_{t+1}-X_t &= k(\mu-X_t)+\varepsilon_{t+1},\\
+ X_{t+1} &= k\mu+(1-k)X_t+\varepsilon_{t+1}.
+\end{align*}
+Assume the next shock $\varepsilon_{t+1}$ has mean zero given the history so far. With $\mu=5$ and $k=0.20$, the forecast from 9 is $9+0.20(5-9)=8.2$.
+\begin{center}
+\begin{tabular*}{0.91\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+\head{Next shock}&$-1.0$&$-0.5$&$0$&$+0.5$&$+1.0$\\
+\head{Realized spread}&7.2&7.7&8.2&8.7&9.2\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\sub{3. Recognize the regression}
+Set $c=k\mu$ and $\phi=1-k$. The model $X_{t+1}=c+\phi X_t+\varepsilon_{t+1}$ is an autoregression of order one, or AR(1). Here $\phi=0.8$ means that 80\% of the deviation persists in expectation. Page 6 estimates this number from the observations.
+\newpage
+\topic{04}{The Ornstein--Uhlenbeck process}
+The continuous-time analogue of our adjustment rule is the Ornstein--Uhlenbeck (OU) model. It combines a drift toward equilibrium with random shocks.
+\[
+ \boxed{dX_t=\underbrace{\kappa(\mu-X_t)\,dt}_{\text{restoring drift}}
+             +\underbrace{\sigma\,dW_t}_{\text{random shock}}}
+\]
+Here $\kappa>0$ is a rate per unit of time, $\mu$ is the long-run mean, $\sigma$ is the diffusion scale and $W_t$ is standard Brownian motion. Over a time interval $\Delta t$, its increment is distributed as $\sqrt{\Delta t}\,Z$ with $Z\sim\mathcal N(0,1)$.
+\sub{A first approximation}
+The Euler step holds the drift fixed over a short interval,
+\[
+ X_{t+\Delta t}\approx X_t+\kappa(\mu-X_t)\Delta t+\sigma\sqrt{\Delta t}\,Z.
+\]
+For illustration only, take $\kappa=0.2$, $\mu=5$, $\sigma=0.5$, $\Delta t=1$ and $Z=0.6$. Starting at 9 gives $9-0.8+0.3=8.5$. Below we derive the exact time dependence, which is needed to convert a fitted regression slope into a rate.
+\sub{Derive the exact solution}
+Center the process with $Y_t=X_t-\mu$. Because $\mu$ is constant, $dY_t=dX_t$.
+\begin{align*}
+ dY_t+\kappa Y_t\,dt&=\sigma\,dW_t,\\
+ e^{\kappa t}\,dY_t+\kappa e^{\kappa t}Y_t\,dt&=\sigma e^{\kappa t}\,dW_t,\\
+ d(e^{\kappa t}Y_t)&=\sigma e^{\kappa t}\,dW_t.
+\end{align*}
+The factor $e^{\kappa t}$ is deterministic. Integrating from 0 to $t$ gives
+\[
+ e^{\kappa t}Y_t-Y_0=\sigma\int_0^t e^{\kappa s}\,dW_s.
+\]
+Divide by $e^{\kappa t}$ and substitute $Y_t=X_t-\mu$ to obtain
+\[
+ \boxed{X_t=\mu+(X_0-\mu)e^{-\kappa t}
+          +\sigma\int_0^t e^{-\kappa(t-s)}\,dW_s.}
+\]
+\sub{Separate the forecast from its uncertainty}
+The integral has conditional mean zero. Its variance follows from It\^o's isometry.
+\begin{align*}
+ \E[X_t\mid X_0]&=\mu+(X_0-\mu)e^{-\kappa t},\\
+ \V(X_t\mid X_0)&=\sigma^2\int_0^t e^{-2\kappa(t-s)}\,ds
+ =\frac{\sigma^2}{2\kappa}(1-e^{-2\kappa t}).
+\end{align*}
+As $t$ grows, the conditional mean approaches $\mu$. The limiting distribution is $\mathcal N(\mu,\sigma^2/(2\kappa))$. Its positive variance explains why paths keep fluctuating around equilibrium.
+\newpage
+\topic{05}{Derive the half-life formula}
+Start with any nonzero signed deviation $D_0=X_0-\mu$. The OU model gives
+\[
+ \E[X_t\mid X_0]-\mu=D_0 e^{-\kappa t}.
+\]
+Half-life is the time $\half$ at which the expected signed deviation is $D_0/2$. Cancel $D_0$ and take natural logarithms.
+\begin{align*}
+ D_0 e^{-\kappa\half}&=\tfrac12 D_0
+ &\Longrightarrow\quad e^{-\kappa\half}&=\tfrac12,\\
+ -\kappa\half&=\ln(1/2)=-\ln 2
+ &\Longrightarrow\quad\boxed{\half=\frac{\ln 2}{\kappa}}&\phantom{=}
+\end{align*}
+\chart{
+\begin{scope}[x=2.55cm,y=0.040cm]
+\foreach \v in {0,25,50,75,100}{\draw[grid] (0,\v)--(5,\v);\node[left] at (0,\v) {\v\%};}
+\foreach \i in {0,1,2,3,4,5}\node[below] at (\i,0) {\i};
+\draw[trace,domain=0:5,samples=100] plot (\x,{100*exp(-ln(2)*\x)});
+\foreach \i/\v in {0/100,1/50,2/25,3/12.5,4/6.25,5/3.125}\fill[sea] (\i,\v) circle(2pt);
+\draw[base] (0,50)--(1,50)--(1,0);\fill[rust] (1,50) circle(2.5pt);
+\node[above right,text=rust] at (1,50) {Half the initial gap remains};
+\node[below] at (2.5,-10) {Elapsed time in half-lives};
+\end{scope}}
+\captionline{Figure 3. Each additional half-life halves the remaining expected deviation. The curve is measured relative to the initial gap.}
+\begin{center}
+\begin{tabular*}{0.93\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+\head{Half-lives elapsed}&0&1&2&3&4\\\midrule
+Expected gap&4&2&1&0.5&0.25\\
+Expected spread if $\mu=5$&9&7&6&5.5&5.25\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\sub{Convert a continuous rate into bars}
+Sample the exact solution every $\Delta t$ minutes. Let $X_j$ now denote the spread at the $j$th observation. The stochastic integral over the next interval becomes a new zero-mean shock. Collect the remaining terms.
+\begin{align*}
+ X_{j+1}&=\mu+(X_j-\mu)e^{-\kappa\Delta t}+\varepsilon_{j+1}\\
+ &=\underbrace{\mu(1-e^{-\kappa\Delta t})}_{c}
+   +\underbrace{e^{-\kappa\Delta t}}_{\phi}X_j+\varepsilon_{j+1}.
+\end{align*}
+Thus $\kappa=-\ln(\phi)/\Delta t$ and $\mu=c/(1-\phi)$. Since $0<\phi<1$,
+\[
+ \boxed{\barunits=\frac{\ln(0.5)}{\ln(\phi)}}
+ \qquad \half=\barunits\,\Delta t.
+\]
+\newpage
+\topic{06}{Estimate the model by hand}
+Create one pair for each transition. For $i=1,\dots,10$, set $x_i=X_i$ and $y_i=X_{i+1}$. We fit $y_i=c+\phi x_i+\varepsilon_{i+1}$. The new spread of 9 stays outside this fit.
+\sub{1. Derive the least squares coefficients}
+Minimize $Q(c,\phi)=\sum_i(y_i-c-\phi x_i)^2$. Differentiating gives
+\begin{align*}
+ \frac{\partial Q}{\partial c}&=-2\sum_i(y_i-c-\phi x_i)=0
+ &\Longrightarrow\quad\hc&=\bar y-\ph\bar x,\\
+ \frac{\partial Q}{\partial\phi}&=-2\sum_i x_i(y_i-c-\phi x_i)=0
+ &\Longrightarrow\quad\sum_i x_i y_i&=\hc\sum_i x_i+\ph\sum_i x_i^2.
+\end{align*}
+Substitute the intercept, use $\sum_i x_i=n\bar x$ and solve for the slope.
+\[
+ \ph=\frac{\sum_i x_i y_i-n\bar x\bar y}{\sum_i x_i^2-n\bar x^2}
+ =\frac{\sum_i(x_i-\bar x)(y_i-\bar y)}{\sum_i(x_i-\bar x)^2}.
+\]
+\sub{2. Calculate the ten paired observations}
+Both columns sum to 50, so $\bar x=\bar y=50/10=5$. Write $u_i=x_i-5$ and $v_i=y_i-5$.
+\begin{center}
+\begin{tabular*}{0.93\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+$i$&$x_i$&$y_i$&$u_i$&$v_i$&\head{$u_i v_i$}&\head{$u_i^2$}\\\midrule
+1&5&6&0&1&0&0\\
+2&6&7&1&2&2&1\\
+3&7&7&2&2&4&4\\
+4&7&6&2&1&2&4\\
+5&6&5&1&0&0&1\\
+6&5&4&0&$-1$&0&0\\
+7&4&3&$-1$&$-2$&2&1\\
+8&3&3&$-2$&$-2$&4&4\\
+9&3&4&$-2$&$-1$&2&4\\
+10&4&5&$-1$&0&0&1\\\midrule
+\head{Sum}&50&50&0&0&\head{16}&\head{20}\\\bottomrule
+\end{tabular*}
+\end{center}
+\sub{3. Recover the fitted relationship}
+\[
+ \ph=\frac{16}{20}=0.8,\qquad
+ \hc=5-0.8(5)=1,\qquad
+ \hat\mu=\frac{1}{1-0.8}=5.
+\]
+\note{One-step forecast}{$\widehat X_{j+1\mid j}=1+0.8X_j$. Here the fitted equilibrium equals the sample mean. These estimates can differ in other samples.}
+\newpage
+\topic{07}{From a fitted slope to minutes}
+With $\ph=0.8$, the estimated fraction corrected per bar is $1-0.8=0.20$. The corresponding continuous rate uses a logarithm. Keep the units explicit.
+\begin{align*}
+ \hk_{\mathrm{bar}}&=-\ln(0.8)=0.223144\ \text{per bar},\\
+ \hk_{\mathrm{minute}}&=-\ln(0.8)/5=0.044629\ \text{per minute},\\
+ \barunits&=\frac{\ln(0.5)}{\ln(0.8)}
+ =\frac{-0.693147}{-0.223144}\approx3.1063,\\
+ \half&=5(3.1063)\approx\boxed{15.53\ \text{minutes}}.
+\end{align*}
+\sub{Check the estimate with repeated forecasts}
+Starting from $X_{12}=9$, the first forecast is $1+0.8(9)=8.2$. The second is $1+0.8(8.2)=7.56$. Each step multiplies the remaining expected deviation by $0.8$. After $j$ steps,
+\[
+ \widehat X_{12+j\mid12}=5+(9-5)(0.8)^j=5+4(0.8)^j.
+\]
+\chart{
+\begin{scope}[x=.213cm,y=.88cm]
+\foreach \v in {5,6,7,8,9}{\draw[grid] (0,\v)--(60,\v);\node[left] at (0,\v) {\v};}
+\foreach \i in {0,10,20,30,40,50,60}\node[below] at (\i,4.95) {\i};
+\draw[base] (0,5)--(60,5);
+\draw[trace,domain=0:60,samples=100] plot (\x,{5+4*exp(ln(.8)*\x/5)});
+\foreach \x in {0,5,...,60}\fill[sea] (\x,{5+4*exp(ln(.8)*\x/5)}) circle(1.7pt);
+\draw[rust,dashed,thick] (0,7)--(15.5314,7)--(15.5314,5);
+\fill[rust] (15.5314,7) circle(2.7pt);
+\node[above right,text=rust] at (15.5314,7) {15.53 min, spread $=7$};
+\node[below] at (30,4.5) {Minutes since the new observation};
+\end{scope}}
+\captionline{Figure 4. Dots mark five-minute observations. The continuous OU curve interpolates between the 15- and 20-minute forecasts.}
+\begin{center}
+\begin{tabular*}{0.95\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+\head{Minutes}&0&5&10&15&20&30\\\midrule
+Expected spread&9.000&8.200&7.560&7.048&6.638&6.049\\
+Expected gap&4.000&3.200&2.560&2.048&1.638&1.049\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\note{Interpret the result carefully.}{The forecast reaches 7 after 15.53 minutes. This is a statement about the average across possible paths. A single path may reach 7 earlier, later, or move farther away. The time of the first crossing is a separate random variable.}
+\newpage
+\topic{08}{Check the assumptions before use}
+A short sequence can produce a neat regression even when the economic relationship is unstable. Eleven invented observations are enough to reproduce the arithmetic. They provide no evidence about a real market.
+\sub{1. Ask whether the spread is stationary}
+Weak stationarity requires a constant mean, a finite constant variance and an autocovariance that depends only on the lag $j$.
+\[
+ \E[X_t]=\mu,\quad \V(X_t)=v<\infty,\quad
+ \Cov(X_t,X_{t+j})=\gamma(j).
+\]
+For a stationary AR(1) with white-noise innovations, the autocorrelation at lag $j\geq0$ is $\rho(j)=\phi^j$. The fitted example gives $\rho(3)=0.8^3=0.512$. This is another way to see why the half-life is slightly longer than three bars.
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\head{Fitted coefficient}&\head{What the model implies}\\\midrule
+$0<\phi<1$&The expected gap shrinks without changing sign. The OU formula applies.\\
+$\phi=0$&The next conditional mean is already at equilibrium. The logarithm is undefined.\\
+$-1<\phi<0$&The expected gap alternates in sign and decays. The standard scalar OU model cannot produce this pattern.\\
+$\phi=1$&A unit root leaves no restoring force.\\
+$|\phi|>1$&The recursion amplifies deviations. At $\phi=-1$ they alternate without decaying.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+\sub{2. Understand the change regression}
+Subtract $X_{t-1}$ from both sides of the AR(1) equation. With $\lambda=\phi-1$,
+\[
+ \Delta X_t=c+\lambda X_{t-1}+\varepsilon_t.
+\]
+Here $\hat\lambda=-0.2$. Recover $\ph=1+\hat\lambda=0.8$ before taking logs. Using $\ln 2/0.2$ would give 3.47 bars, an approximation that overstates the exact 3.11 bars.
+\sub{3. Test for a unit root}
+An augmented Dickey--Fuller regression adds lagged changes to handle short-run dependence. With an intercept and no deterministic trend, one specification is
+\[
+ \Delta X_t=c+\lambda X_{t-1}+\sum_{i=1}^{p}\gamma_i\Delta X_{t-i}+\varepsilon_t,
+ \qquad \tau=\frac{\hat\lambda}{\operatorname{SE}(\hat\lambda)}.
+\]
+Test $H_0:\lambda=0$ against $H_1:\lambda<0$ with the appropriate Dickey--Fuller critical values. At the 5\% level, $p_{\rm value}<0.05$ rejects the unit-root null. A larger value leaves the evidence inconclusive. For residuals estimated from two integrated prices, use an appropriate cointegration procedure such as Engle--Granger with its own critical values.
+\newpage
+\topic{09}{Formula sheet and research checks}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\head{Quantity}&\head{Formula and interpretation}\\\midrule
+Spread&$X_t=A_t-\hat\beta B_t$ using a previously fitted hedge ratio.\\
+Historical scale&$s^2=\sum_t(X_t-\bar X)^2/(n-1)$ and $s=\sqrt{s^2}$.\\
+Standardized gap&$z_t=(X_t-\bar X)/s$ for $s>0$.\\
+One-bar dynamics&$X_{t+1}=c+\phi X_t+\varepsilon_{t+1}$.\\
+Equilibrium&$\mu=c/(1-\phi)$ for a stationary AR(1).\\
+OU model&$dX_t=\kappa(\mu-X_t)\,dt+\sigma\,dW_t$.\\
+Continuous rate&$\kappa=-\ln(\phi)/\Delta t$ when $0<\phi<1$.\\
+Half-life&$\half=\ln(2)/\kappa=\Delta t\,\ln(0.5)/\ln(\phi)$.\\
+Forecast at lag $j$&$\mu+\phi^j(X_t-\mu)$ for $j$ whole bars.\\
+Stationary OU variance&$\sigma^2/(2\kappa)$ with $\kappa>0$.\\
+\bottomrule
+\end{tabularx}
+\sub{Three checks for a future experiment}
+\textbf{Use only earlier observations.} Estimate the hedge ratio, spread scale and half-life on a training period. Freeze those estimates before evaluating later data. Keep both price series aligned and record the observation interval.
+
+\textbf{Check how stable the estimate is.} Repeat the fit in separate periods. At $\phi=0.95$ the half-life is about 13.51 bars. At $0.99$ it jumps to 68.97 bars. Report uncertainty, especially when $\phi$ is close to one.
+
+\textbf{Choose the outcome first.} A smaller absolute gap at a fixed horizon, a first crossing of the mean and a profitable trade are three different outcomes. Trading results also depend on quantities, execution prices, fees and slippage.
+\note{Check your understanding.}{If the current spread is 1 and the equilibrium is 5, the gap starts at $-4$. After one half-life its expected value is $-2$, giving an expected spread of $5-2=3$. The speed is the same on either side of the mean.}
+\sub{Further reading}
+{\small
+\href{https://math.nyu.edu/~goodman/teaching/StochCalc2013/notes/Week3.pdf}{J. Goodman, NYU, \emph{Continuous Time Gaussian Processes}} --- conditional moments and Gaussian dynamics.\par
+\href{https://www.inla.r-inla-download.org/r-inla.org/doc/latent/ou.pdf}{R-INLA, \emph{The Ornstein--Uhlenbeck process}} --- the transition between observations.\par
+\href{https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd431.htm}{NIST, \emph{Least Squares Estimation}} --- the regression derivation on page 6.\par
+\href{https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.adfuller.html}{Statsmodels, \emph{Augmented Dickey--Fuller test}} and
+\href{https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.coint.html}{\emph{Engle--Granger cointegration test}} --- hypotheses and critical values.\par
+\href{https://www.tiktok.com/@quantisbot/photo/7721500540806499598}{Quantis, slide 3} inspired the question. The numerical example is independent of the post.}
+\end{document}
