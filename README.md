@@ -1,4 +1,57 @@
-# Quantitative Trade · Research notes
+# Quantitative Trade · Research notebooks
+
+**Can a rule that switches between trend and reversal improve performance after costs?** Start with [the hand calculation](notebooks/01_Mean_Reversion.ipynb) or jump to [the historical comparison](notebooks/09_Walk_Forward.ipynb) and [its uncertainty](notebooks/10_Statistical_Risk.ipynb).
+
+Each notebook contains its own data preparation, step-by-step mathematics, Python, saved tables and figures, interpretation, checks, references and an experiment to try. All ten run independently. For the original derivation, see the [illustrated PDF](docs/Mean_Reversion.pdf) and [LaTeX source](docs/Mean_Reversion.tex).
+
+| Study | Research task | Colab |
+| --- | --- | --- |
+| [01 · Mean reversion and half-life](notebooks/01_Mean_Reversion.ipynb) | Fit the spread regression by hand and measure its failure after a change in equilibrium. | [Run](https://colab.research.google.com/github/unbu-man/Quantitative-Trade/blob/main/notebooks/01_Mean_Reversion.ipynb) |
+| [02 · Stationarity, ADF and cointegration](notebooks/02_Stationarity_ADF.ipynb) | Rebuild the ADF statistic, compare KPSS and study an artificial pair with a common trend. | [Run](https://colab.research.google.com/github/unbu-man/Quantitative-Trade/blob/main/notebooks/02_Stationarity_ADF.ipynb) |
+| [03 · Kaufman’s efficiency ratio](notebooks/03_Efficiency_Ratio.ipynb) | Distinguish a slow grind from a volatile range and evaluate continuation. | [Run](https://colab.research.google.com/github/unbu-man/Quantitative-Trade/blob/main/notebooks/03_Efficiency_Ratio.ipynb) |
+| [04 · Hurst exponent](notebooks/04_Hurst_Exponent.ipynb) | Estimate multiscale persistence against simulated random walks. | [Run](https://colab.research.google.com/github/unbu-man/Quantitative-Trade/blob/main/notebooks/04_Hurst_Exponent.ipynb) |
+| [05 · GARCH volatility](notebooks/05_GARCH_Volatility.ipynb) | Estimate a Gaussian GARCH(1,1) model and compare variance forecasts. | [Run](https://colab.research.google.com/github/unbu-man/Quantitative-Trade/blob/main/notebooks/05_GARCH_Volatility.ipynb) |
+| [06 · Hidden Markov models](notebooks/06_Hidden_Markov_Model.ipynb) | Train a two-state model with EM and filter regime probabilities in time order. | [Run](https://colab.research.google.com/github/unbu-man/Quantitative-Trade/blob/main/notebooks/06_Hidden_Markov_Model.ipynb) |
+| [07 · Kalman filter](notebooks/07_Kalman_Filter.ipynb) | Track a hidden level and measure noise versus adjustment speed. | [Run](https://colab.research.google.com/github/unbu-man/Quantitative-Trade/blob/main/notebooks/07_Kalman_Filter.ipynb) |
+| [08 · Wasserstein distance](notebooks/08_Wasserstein_Shifts.ipynb) | Measure changes in distributions and investigate a large shift in 2008. | [Run](https://colab.research.google.com/github/unbu-man/Quantitative-Trade/blob/main/notebooks/08_Wasserstein_Shifts.ipynb) |
+| [09 · Walk-forward validation](notebooks/09_Walk_Forward.ipynb) | Compare four policies after costs and break down results by market condition. | [Run](https://colab.research.google.com/github/unbu-man/Quantitative-Trade/blob/main/notebooks/09_Walk_Forward.ipynb) |
+| [10 · Statistical significance and risk](notebooks/10_Statistical_Risk.ipynb) | Analyze trades, drawdown, expected shortfall and paired bootstrap tests. | [Run](https://colab.research.google.com/github/unbu-man/Quantitative-Trade/blob/main/notebooks/10_Statistical_Risk.ipynb) |
+
+## Run the notebooks
+
+In Colab, choose **Run** in the table, then **Runtime → Run all**. To preserve edits, save a personal copy. For local JupyterLab, run these commands from the repository root on macOS or Linux with Python 3.12.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install jupyterlab numpy==2.3.5 pandas==2.2.3 scipy==1.17.0 matplotlib==3.10.8 statsmodels==0.15.0 arch==8.0.0
+python -m jupyter lab notebooks
+```
+
+The saved outputs were produced in separate Python 3.12 IPython processes using the numerical package versions above. The first cell installs arch if absent. Network access is needed for package installation. After installation, the sample data come from the local package. The notebooks require no credentials, broker or GPU. The scripts that create or test notebooks are excluded from the repository. All research code is inside the notebooks.
+
+## What the historical test found
+
+Labs 09 and 10 use the [arch S&P 500 historical sample](https://arch.readthedocs.io/en/latest/univariate/univariate_volatility_modeling.html) with 5,031 daily closes from January 1999 through December 2018. Lab 01 uses constructed five-minute bars. Its pair model is a different experiment from the single-index reversal rule below. Early labs use synthetic controls and earlier historical dates. The last two repeat the same evaluation logic so either can run on its own.
+
+The development period rolls through 2009–14. Each decision uses earlier data with a two-session gap in calibration. For the 2015–18 evaluation, the chosen ER threshold stays at 0.5. Decisions use closing prices, fills are modeled at the following close and costs are 5 basis points per one-way exposure change. Further details and the dated ledger are in Lab 09.
+
+| Policy | Cumulative return | Maximum drawdown | Sessions invested |
+| --- | ---: | ---: | ---: |
+| Hold the index | 21.64% | 19.78% | 100.0% |
+| Trend | 6.61% | 14.93% | 64.0% |
+| Reversal | 23.68% | 13.10% | 35.4% |
+| Switch using ER | 28.57% | 13.07% | 43.2% |
+
+**How strong is the evidence?** The switching rule finished ahead in this sample, but both paired 95% block-bootstrap intervals for mean daily differences include zero. Each primary Holm-adjusted p-value is about 0.393. At 10 basis points per change, switching trails holding. The study does not establish a repeatable edge.
+
+**What about market grinds?** In the exploratory breakdown, trend averaged +2.39 bp per session versus −0.02 for reversal over 207 sessions classified as upward grinds from earlier observations. The downward-grind bucket had just eight sessions. Avoid broad claims about downtrends from this sample. The classifications describe preceding price action.
+
+This is one historical price index, excluding reinvested dividends and cash interest. The index is a proxy with simplified fills. Real trading would require a tradable instrument and realistic execution data. The limited study does not validate any social media win-rate claim. Once you use the results to change a model, evaluate it on new data.
+
+---
+
+## Original research notes from five posts
 
 **Research question** — When two related prices move apart, does their gap tend to shrink fast enough to be useful after costs?
 
@@ -226,4 +279,4 @@ Choose one question first. For the original indicator idea, start with **whether
 
 Use [rolling time-series evaluation](https://otexts.com/fpptr/tscv.html) so each estimate depends only on data available at that point. Keep a dated record of parameter changes. Once a final period has influenced the design, reserve fresh data for the next independent check.
 
-**Scope** — This is research documentation. No strategy has been backtested here. Notebook implementation will follow the experiment specification.
+**Scope** — These original notes describe candidate experiments. The linked notebooks document the specific assumptions and results of the studies actually run.
